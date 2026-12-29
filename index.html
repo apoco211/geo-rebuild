@@ -78,6 +78,32 @@ input[type="url"]{
 input[type="url"]::placeholder{color:#94a3b8;font-weight:400}
 input[type="url"]:focus{border-color:var(--indigo-600);box-shadow:0 0 0 4px rgba(79,70,229,.14)}
 
+/* ── 의뢰자 동의 확인 ── */
+.consent{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  margin-top:12px;
+  padding:12px 14px;
+  background:var(--white);
+  border:1.5px solid var(--line);
+  border-radius:14px;
+  cursor:pointer;
+  transition:border-color .15s,background .15s;
+}
+.consent input[type="checkbox"]{
+  flex:0 0 auto;
+  width:22px;
+  height:22px;
+  margin:1px 0 0;
+  accent-color:var(--indigo);
+  cursor:pointer;
+}
+.consent input[type="checkbox"]:focus-visible{outline:3px solid rgba(79,70,229,.35);outline-offset:2px}
+.consent span{font-size:14px;line-height:1.5;font-weight:600;color:var(--slate)}
+.consent:has(input:checked){border-color:#a5b4fc;background:var(--indigo-50)}
+.consent-note{margin:10px 2px 0;font-size:12.5px;line-height:1.55;color:var(--muted)}
+
 .btn{
   display:flex;
   align-items:center;
@@ -106,6 +132,7 @@ input[type="url"]:focus{border-color:var(--indigo-600);box-shadow:0 0 0 4px rgba
   box-shadow:0 10px 22px rgba(67,56,202,.24);
 }
 .btn-primary:disabled{opacity:.62;cursor:default;box-shadow:none}
+#submitWrap .btn-primary:disabled{pointer-events:none}
 .btn-secondary{
   color:var(--indigo);
   background:var(--white);
@@ -217,7 +244,14 @@ input[type="url"]:focus{border-color:var(--indigo-600);box-shadow:0 0 0 4px rgba
     <form id="reqForm" novalidate>
       <label class="sr-only" for="urlInput">홈페이지 주소</label>
       <input id="urlInput" name="url" type="url" inputmode="url" placeholder="https://..." autocomplete="url" autocapitalize="off" spellcheck="false" required>
-      <button id="submitBtn" class="btn btn-primary" type="submit">최적화 제작 요청</button>
+      <label class="consent" for="consentCheck">
+        <input id="consentCheck" name="consent" type="checkbox" required>
+        <span>본인 소유 사이트이거나, 소유자(의뢰자)의 사전 동의를 받았습니다. (확인용 미리보기 제작)</span>
+      </label>
+      <p id="consentNote" class="consent-note">소유자(의뢰자) 동의 없이 타사 사이트를 무단 복제·배포할 경우 저작권법·부정경쟁방지법 등 법적 문제가 발생할 수 있습니다. 결과는 확인용 비공개 미리보기(noindex) 기준으로 진행됩니다.</p>
+      <div id="submitWrap">
+        <button id="submitBtn" class="btn btn-primary" type="submit" disabled aria-describedby="consentNote">최적화 제작 요청</button>
+      </div>
       <p id="formError" class="center" role="alert" style="margin:12px 0 0;font-size:14px;color:#b91c1c" hidden></p>
     </form>
   </section>
@@ -256,6 +290,7 @@ input[type="url"]:focus{border-color:var(--indigo-600);box-shadow:0 0 0 4px rgba
   var DIAG_BASE = 'https://apoco211.github.io/geo-check/';
   var STORE_KEY = 'geo_rebuild_latest_v1';
   var POLL_MS = 15000;
+  var CONSENT_MSG = '의뢰자 동의 확인에 체크해야 제작을 시작할 수 있어요.';
 
   var $ = function (id) { return document.getElementById(id); };
   var view = { input: $('view-input'), working: $('view-working'), done: $('view-done') };
@@ -283,6 +318,10 @@ input[type="url"]:focus{border-color:var(--indigo-600);box-shadow:0 0 0 4px rgba
       if (!s || !s.id) return null;
       return s;
     } catch (e) { return null; }
+  }
+
+  function syncConsent() {
+    $('submitBtn').disabled = !$('consentCheck').checked;
   }
 
   function normalizeUrl(raw) {
@@ -378,13 +417,33 @@ input[type="url"]:focus{border-color:var(--indigo-600);box-shadow:0 0 0 4px rgba
     save(null);
     render();
     $('urlInput').value = '';
+    $('consentCheck').checked = false;
     $('formError').hidden = true;
+    syncConsent();
     setTimeout(function () { try { $('urlInput').focus(); } catch (e) {} }, 30);
   }
+
+  $('consentCheck').addEventListener('change', function () {
+    syncConsent();
+    if ($('consentCheck').checked) $('formError').hidden = true;
+  });
+
+  // 비활성(disabled) 버튼은 자체 click 이벤트를 받지 못하므로 감싼 영역에서 받아 안내한다
+  $('submitWrap').addEventListener('click', function () {
+    if ($('consentCheck').checked) return;
+    var errEl = $('formError');
+    errEl.textContent = CONSENT_MSG;
+    errEl.hidden = false;
+  });
 
   $('reqForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var errEl = $('formError');
+    if (!$('consentCheck').checked) {
+      errEl.textContent = CONSENT_MSG;
+      errEl.hidden = false;
+      return;
+    }
     var url = normalizeUrl($('urlInput').value);
     if (!url) {
       errEl.textContent = '주소를 확인해 주세요.';
@@ -402,7 +461,7 @@ input[type="url"]:focus{border-color:var(--indigo-600);box-shadow:0 0 0 4px rgba
       method: 'POST',
       redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ source_url: url })
+      body: JSON.stringify({ source_url: url, consent: true, consent_at: new Date().toISOString() })
     })
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -417,6 +476,7 @@ input[type="url"]:focus{border-color:var(--indigo-600);box-shadow:0 0 0 4px rgba
           result_url: data.result_url || ''
         };
         $('urlInput').value = '';
+        $('consentCheck').checked = false;
         current = state;
         save(state);
         render();
@@ -427,8 +487,8 @@ input[type="url"]:focus{border-color:var(--indigo-600);box-shadow:0 0 0 4px rgba
         errEl.hidden = false;
       })
       .then(function () {
-        btn.disabled = false;
         btn.textContent = '최적화 제작 요청';
+        syncConsent();
       });
   });
 
@@ -474,6 +534,7 @@ input[type="url"]:focus{border-color:var(--indigo-600);box-shadow:0 0 0 4px rgba
 
   // 시작: localStorage에 저장된 최근 접수 상태 복원
   (function boot() {
+    syncConsent();
     var saved = load();
     if (saved) {
       current = saved;
