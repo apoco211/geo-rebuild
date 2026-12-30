@@ -1,0 +1,31 @@
+# =====================================================================
+# 국제스티치아트 자수디자인 협회 (스티치아트) — geo-rebuild 미리보기용 robots.txt
+# 요청 ID: G1230-1440-13 · 원본 사이트: https://stitchart09.funnelmoa.com/
+# ---------------------------------------------------------------------
+# 이 미리보기는 AI 검색 봇 6종에게 열어 두되(geo-check 6/6 충족),
+# 검색엔진 색인 차단은 index.html 의 <meta name="robots" content="noindex, nofollow">
+# 로 유지합니다.
+# =====================================================================
+User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
